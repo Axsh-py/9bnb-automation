@@ -1,0 +1,55 @@
+# Isolated MySQL 8 validation stack. It never touches the running PostgreSQL deployment:
+# separate project name, network, volume and localhost-only port.
+#   docker compose -f deployment/mysql-validation/compose.yaml up -d --build
+#   docker compose -f deployment/mysql-validation/compose.yaml exec -T runner php artisan test --compact --exclude-group postgresql-migration-history
+name: 9bnb-ai-content-mysql-validation
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ai_content_validation
+      MYSQL_USER: ai_content
+      MYSQL_PASSWORD: validation_only_password
+      MYSQL_ROOT_PASSWORD: validation_only_root_password
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_bin", "--default-time-zone=+00:00", "--log-bin-trust-function-creators=1", "--table-definition-cache=400", "--table-open-cache=512", "--stored-program-cache=128"]
+    ports:
+      - "127.0.0.1:13306:3306"
+    volumes:
+      - mysql-validation-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  runner:
+    build:
+      context: ../..
+      dockerfile: deployment/local-development/laravel-php/Dockerfile
+    working_dir: /var/www/html
+    volumes:
+      - ../../laravel-microservice:/var/www/html
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: ai_content_validation
+      DB_USERNAME: ai_content
+      DB_PASSWORD: validation_only_password
+      # Tests create and drop their own databases; only this throwaway stack grants that.
+      MYSQL_TEST_ADMIN_USERNAME: root
+      MYSQL_TEST_ADMIN_PASSWORD: validation_only_root_password
+      DESTINATION_RESEARCH_PROVIDER: disabled
+      ANTHROPIC_API_KEY: ""
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+    depends_on:
+      mysql:
+        condition: service_healthy
+    command: ["sleep", "infinity"]
+
+volumes:
+  mysql-validation-data:

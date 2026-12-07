@@ -1,0 +1,41 @@
+services:
+  ai-content-horizon:
+    build:
+      context: .
+      dockerfile: deployment/local-development/laravel-php/Dockerfile
+    container_name: 9bnb-ai-content-horizon
+    working_dir: /var/www/html
+    volumes:
+      - ./laravel-microservice:/var/www/html
+    depends_on:
+      ai-content-mysql:
+        condition: service_healthy
+      ai-content-redis:
+        condition: service_healthy
+    command: php artisan horizon
+    restart: always
+    stop_grace_period: 660s
+  ai-content-scheduler:
+    build:
+      context: .
+      dockerfile: deployment/local-development/laravel-php/Dockerfile
+    container_name: 9bnb-ai-content-scheduler
+    working_dir: /var/www/html
+    volumes:
+      - ./laravel-microservice:/var/www/html
+    depends_on:
+      ai-content-mysql:
+        condition: service_healthy
+      ai-content-redis:
+        condition: service_healthy
+    command: php artisan content:run-scheduler
+    environment:
+      CONTENT_SCHEDULER_HEARTBEAT_FILE: /tmp/9bnb-scheduler-heartbeat
+    restart: always
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(is_file('/tmp/9bnb-scheduler-heartbeat') && time() - (int) file_get_contents('/tmp/9bnb-scheduler-heartbeat') <= 180 ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+    stop_grace_period: 360s

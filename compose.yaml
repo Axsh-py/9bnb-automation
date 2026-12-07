@@ -1,0 +1,102 @@
+services:
+
+  ai-content-api:
+    build:
+      context: .
+      dockerfile: deployment/local-development/laravel-php/Dockerfile
+    container_name: 9bnb-ai-content-api
+    restart: always
+    working_dir: /var/www/html
+    volumes:
+      - ./laravel-microservice:/var/www/html
+    ports:
+      - "127.0.0.1:18000:8000"
+    depends_on:
+      ai-content-mysql:
+        condition: service_healthy
+      ai-content-redis:
+        condition: service_healthy
+    command: php artisan serve --host=0.0.0.0 --port=8000
+
+  ai-content-database:
+    profiles: [postgres-rollback]
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    container_name: 9bnb-ai-content-database
+    environment:
+      POSTGRES_DB: ${LEGACY_POSTGRES_DATABASE:-9bnb_ai_content}
+      POSTGRES_USER: ${LEGACY_POSTGRES_USERNAME:-9bnb_ai_content}
+      POSTGRES_PASSWORD: ${LEGACY_POSTGRES_PASSWORD:-}
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - ai-content-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U 9bnb_ai_content -d 9bnb_ai_content"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ai-content-mysql:
+    image: mysql:8.0
+    restart: always
+    container_name: 9bnb-ai-content-mysql
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_bin", "--default-time-zone=+00:00", "--log-bin-trust-function-creators=1", "--innodb-flush-log-at-trx-commit=1", "--sync-binlog=1", "--max-allowed-packet=67108864"]
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-9bnb_ai_content}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ADMIN_PASSWORD:?Set MYSQL_ADMIN_PASSWORD in the root .env}
+      DB_APP_USER: ${MYSQL_APP_USER:-9bnb_content}
+      DB_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in the root .env}
+      DB_MIGRATOR_PASSWORD: ${MYSQL_MIGRATOR_PASSWORD:?Set MYSQL_MIGRATOR_PASSWORD in the root .env}
+      DB_BACKUP_PASSWORD: ${MYSQL_BACKUP_PASSWORD:?Set MYSQL_BACKUP_PASSWORD in the root .env}
+    volumes:
+      - ai-content-mysql-data:/var/lib/mysql
+      - ./deployment/production/init-db.sh:/docker-entrypoint-initdb.d/20-content-role.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$${MYSQL_ROOT_PASSWORD}" mysql --protocol=socket -uroot --database="$${MYSQL_DATABASE}" --batch --skip-column-names --execute="SELECT 1" | grep -qx 1']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  ai-content-migrator:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: deployment/local-development/laravel-php/Dockerfile
+    working_dir: /var/www/html
+    volumes: [./laravel-microservice:/var/www/html]
+    environment:
+      DB_CONNECTION: mysql_migrator
+      DB_HOST: ai-content-mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${MYSQL_DATABASE:-9bnb_ai_content}
+      MYSQL_MIGRATION_USERNAME: 9bnb_migrator
+      MYSQL_MIGRATION_PASSWORD: ${MYSQL_MIGRATOR_PASSWORD:?Set MYSQL_MIGRATOR_PASSWORD in the root .env}
+      DESTINATION_RESEARCH_MAINTENANCE: "true"
+      CONTENT_GENERATION_ENABLED: "false"
+      PROPERTY_ARTICLES_ENABLED: "false"
+      TIMELY_RESEARCH_ENABLED: "false"
+      TIMELY_EDITORIAL_ENABLED: "false"
+    depends_on:
+      ai-content-mysql: {condition: service_healthy}
+    command: [php, artisan, migrate, --database=mysql_migrator, --force, --no-interaction]
+
+  ai-content-redis:
+    image: redis:8-alpine
+    restart: always
+    container_name: 9bnb-ai-content-redis
+    ports:
+      - "127.0.0.1:16379:6379"
+    volumes:
+      - ai-content-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ai-content-postgres-data:
+  ai-content-mysql-data:
+  ai-content-redis-data:

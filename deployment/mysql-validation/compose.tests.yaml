@@ -1,0 +1,27 @@
+# Disposable test data only. Never use this service for an import or deployment.
+# In-memory storage removes durable DDL sync costs without changing MySQL contracts.
+services:
+  mysql-tests: &mysql-tests
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ai_content_validation
+      MYSQL_USER: ai_content
+      MYSQL_PASSWORD: validation_only_password
+      MYSQL_ROOT_PASSWORD: validation_only_root_password
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_bin", "--default-time-zone=+00:00", "--log-bin-trust-function-creators=1", "--skip-log-bin", "--table-definition-cache=400", "--table-open-cache=512", "--stored-program-cache=128"]
+    mem_limit: 1536m
+    cpus: 1.5
+    tmpfs: ["/var/lib/mysql:size=1G"]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql -uroot --execute='SELECT 1' >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  mysql-tests-1:
+    <<: *mysql-tests
+  mysql-tests-2:
+    <<: *mysql-tests
+  mysql-tests-3:
+    <<: *mysql-tests
+  mysql-tests-4:
+    <<: *mysql-tests

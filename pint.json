@@ -1,0 +1,6 @@
+{
+    "preset": "laravel",
+    "exclude": [
+        "laravel-microservice/database/migrations_postgresql"
+    ]
+}

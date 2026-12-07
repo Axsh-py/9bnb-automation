@@ -1,0 +1,42 @@
+.env
+.env.*
+!.env.example
+
+vendor/
+node_modules/
+
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+
+coverage/
+dist/
+build/
+
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+*.log
+*.zip
+*.bak
+*.tmp
+
+# Local database backups and superseded development snapshots.
+/*.dump
+/*.sql
+**/*.before-*
+/_*_review/
+/_prepatch_baseline/
+
+# Keep reusable verification tools; retain generated client artifacts locally.
+/verification/*
+!/verification/.gitkeep
+!/verification/README.md
+!/verification/tools/
+/verification/tools/node_modules/
+
+# Machine-specific test mounts and private data-drill configuration.
+/deployment/mysql-validation/*.local.yaml

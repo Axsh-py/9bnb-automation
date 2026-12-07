@@ -1,0 +1,208 @@
+CLAUDE HANDOFF: CONTINUE THE EXISTING 9BNB BACKEND FROM ITS CURRENT STATE
+Prepared 15 October 2026. Runtime observations below were recorded on 14 October unless explicitly stated otherwise. Recheck current state; do not describe old observations as live results.
+
+You are continuing an existing Laravel/PHP/PostgreSQL/PostGIS/Redis/Horizon AI content automation project. Work directly in:
+C:\Users\edito\OneDrive\Documents\Desktop\9bnb-ai-automation-backend_CLEAN
+
+The Laravel application is in laravel-microservice. The shell is Windows PowerShell. This is Mexico property content automation, NOT Dubai destination content. Asia/Dubai is the operator's display timezone; research dates must use each property's Mexico timezone.
+
+USER'S OBJECTIVE AND AUTHORIZATION
+
+Finish the remaining production-hardening verification and any demonstrated defects in the current implementation. The user wants automatic property-specific research of genuine, recent or upcoming events, news and activities, followed by useful, natural blog writing grounded in the evidence. The user wants actual automated results, not only UI improvements or promises.
+
+The user has authorized paid automatic research and unpublished drafts in the existing local system. Preserve existing budgets, attempt limits and safety checks. Do not interpret this as permission for unlimited manual regenerations or resetting exhausted work.
+
+The user explicitly said the remote production server/provider is NOT finalized. DO NOT deploy remotely, assume production credentials, purchase infrastructure, change live 9bnb.com, or enable website publishing. Prepare and test production deployment files locally. The final approved server and access details will come separately.
+
+NON-NEGOTIABLE CONSTRAINTS
+
+1. Preserve the existing general research schedule: every 3 days with a 7-day fallback SEARCH WINDOW. Seven days is not an alternate next-run interval. Do not modify these rules while finishing this task.
+2. Preserve daily timely research and article workflows, property locality, Mexico calendars, unpublished output, real source provenance, and honest no-evidence/failure statuses.
+3. Never fabricate event dates, sources, historical daily runs, article counts, publication status or successful uptime. A fetched date does not establish an event date. Do not turn news into an invitation to attend without verified attendance details.
+4. Never relax factual, semantic, locality, cancellation, date, lease, ownership or idempotency checks just to generate an article or turn a status green. Do not admit unreviewed hosts as a workaround for blocked sources.
+5. Preserve original drafts, citations, inputs and review histories. Historical quality holds must not silently rewrite historical content.
+6. Do not reset/clean/stash away this workspace. It contains extensive valuable uncommitted and untracked work from earlier phases. Do not treat every dirty file as a change made in this latest phase. Avoid unrelated refactors or dependency upgrades.
+7. Do not print secrets, resolved Compose configuration, .env contents, credentials, signed links or full container inspection output. Do not hardcode credentials. Use config --quiet or capture configuration and output only selected nonsecret assertions.
+8. Never run down -v, migrate:fresh, production RefreshDatabase tests, Redis flush, queue:retry all, or overwrite/drop an existing database. Use existing isolated PostgreSQL test conventions.
+9. Continue independently on already authorized work. Ask only for an actual missing approval or blocker. Keep the user informed in short Hinglish updates. Do not claim 100% production readiness from tests alone.
+
+READ BEFORE EDITING
+
+- Read applicable AGENTS.md, especially laravel-microservice/AGENTS.md.
+- Check .ai/rules if it now exists; it was absent during the previous work.
+- Read the repository testing skill before changing tests:
+  laravel-microservice/vendor/laravel/boost/.ai/laravel/skill/testing-best-practices/SKILL.blade.php
+- Inspect the actual installed versions instead of guessing from old screenshots. This workspace uses PHP 8.4 and Laravel 13-era configuration; composer.lock is authoritative.
+- Read deployment/production/RUNBOOK.md and relevant implementations before deciding what remains. Do not rebuild completed features from scratch.
+
+IMPLEMENTATION ALREADY PRESENT
+
+A. Editorial evidence safety
+
+New app/Domain/ContentGeneration/EditorialEvidencePolicy.php:
+- Practical details such as admission, prices, tickets and opening times require fresh evidence (36-hour check window) from a reviewed primary publisher in the cited paragraph.
+- An AI-assigned official-source label alone cannot promote an arbitrary host. Uses safe public HTTPS URLs, Mexico government hosts and reviewed exact publisher/authority mappings.
+- Conservative holds for unsupported rankings/superlatives, duplicate descriptions of reviewed real-place aliases, unsupported practical details, and treating news as attendance information.
+- Reviewed exact aliases for Monterrey: Fundidora Park/Parque Fundidora, Reserva Natural Chipinque/Parque Ecologico Chipinque, Paseo de Santa Lucia/Paseo del rio Santa Lucia. El Marques: Biomuseo/Biomuseo de El Marques.
+- Aliases require country MX and the exact reviewed city. A missing region is allowed for legacy payloads; a contradictory region is rejected. No fuzzy cross-city merging. Separate timely occurrences are not merged as evergreen places.
+- Prefer primary evidence when deduplicating. Support legacy evidence without identity_key using local_evidence_id.
+- Reassess historical drafts read-only and expose quality holds; retain original bodies and reviews.
+
+Related files under app/Domain/ContentGeneration:
+PropertyArticleTopicPlanner.php, EffectiveContentWordRange.php, PropertyArticleInput.php,
+ValidateContentDraftResponse.php, ContentGenerationUnavailable.php, ComposeContentDraft.php,
+TimelyEditorials.php, PublicContentArticle.php.
+Also app/Infrastructure/Anthropic/AnthropicContentDraftGenerator.php,
+app/Domain/ContentAutomation/ReviewPropertyDraft.php and PropertyContentStatus.php,
+resources/views/content-studio/public-article.blade.php.
+
+B. Useful short verified announcements
+
+The topic planner accepts a complete verified timely announcement with at least 30 evidence words and the required date/source/venue or publication information. Ordinary evergreen topics retain the stronger evidence requirement (200 evidence words and two distinct places). Timely article word ranges are bounded and do not encourage padding.
+
+Storage permits shorter bodies only for verified timely topics; normal article constraints remain. Minimum persisted word count remains 50. The semantic verifier and source/date checks remain mandatory. Do not use this exception to lower all article quality requirements.
+
+C. Bounded source recovery
+
+app/Domain/LocalContentResearch/DailyTimelyResearch.php now records observed, approved alternative candidate URLs under the owned discovery/index task lease. Maximum 20 candidates per run. The ordinary six page tasks can use at most two replacements, with eight total page tasks maximum. Unsupported representations terminate immediately; rate limits respect bounded provider delay. Normal source attempts remain bounded. No invented URLs, old history reset or repeated unlimited paid fetching.
+
+D. Read-only operational audit
+
+app/Console/Commands/ContentProductionAudit.php provides:
+php artisan content:production-audit --days=8
+
+It reports real per-property local-day records, article IDs/titles, outcomes, quality holds, timely research failures, scheduler heartbeat, Horizon and automation flags. Exit 1 = needs attention; 0 = observed checks clear; 2 = invalid arguments. It must not dispatch work, refresh heartbeat, backfill history, or trigger paid requests. Empty failed_jobs alone does not prove successful content generation.
+
+E. Production deployment package
+
+deployment/production contains:
+Dockerfile, Dockerfile.dockerignore, compose.yaml, .env.example, .gitignore,
+app-entrypoint.sh, php.ini, fpm.conf, nginx.conf, init-db.sh,
+backup.sh, restore-drill.sh, RUNBOOK.md.
+
+It provides PHP-FPM/Nginx, Horizon, scheduler, PostgreSQL/PostGIS, authenticated Redis AOF/noeviction, restart policies, health checks, log rotation, explicit runtime configuration, restricted DB roles, daily backups, guarded restore drills and an operations runbook. Production template automation defaults OFF for infrastructure validation. This does not disable the already enabled existing local backend.
+
+Production Nginx binds localhost:18080 for a future approved HTTPS reverse proxy. Database and Redis are not exposed on host ports in this production stack. No remote host, TLS setup, monitoring destination or off-host backup provider is configured yet.
+
+Critical final Compose change: application services use an explicit environment allowlist instead of passing the entire env file. DB administrator and backup credentials must NOT reach app, Horizon or scheduler. The full resolved-config assertion and final runtime verification of this change remain pending (see below).
+
+Local compose.override.yaml also changed Horizon stop_grace_period from 360 to 660 seconds, matching retry_after=600 and max job timeout=480. The local Horizon container was recreated successfully. The existing scheduler was not disabled.
+
+DATABASE CHANGES ALREADY APPLIED LOCALLY
+
+These forward migrations were applied successfully to the real local database after a verified custom-format backup:
+- 2026_10_14_054227_add_verified_timely_fallback_candidates.php
+- 2026_10_14_055406_permit_verified_short_timely_articles.php
+
+Do not recreate them or assume they are unapplied. Inspect migrate:status first. The candidate migration enforces immutable provenance, owned active leases, approved URLs and caps at the database layer. The short-article migration preserves stronger normal-article constraints and refuses an unsafe rollback once valid short records exist.
+
+Backup recorded inside the existing database container:
+/tmp/9bnb-before-production-hardening-20261014.dump
+It was made with pg_dump -Fc and its catalogue was checked. This container-local backup is not an off-host disaster-recovery solution.
+
+Recorded pre/post-migration invariants were identical:
+draft_count = 36
+draft body history hash = 2a749042e12fce27b476a0a8313f5f8a
+review_count = 33
+review history hash = 86d05ab54d149b4350a62d42035a2a27
+
+Hash definitions:
+SELECT count(*), md5(string_agg(id::text||':'||md5(body_markdown),',' ORDER BY id)) FROM content_drafts;
+SELECT count(*), md5(string_agg(id::text||':'||action||':'||notes,',' ORDER BY id)) FROM content_draft_review_events;
+
+New legitimately generated records after this checkpoint can change whole-table counts/hashes. Compare the original rows separately when assessing historical immutability; never force the database back to these counts.
+
+Protected schedule file SHA256 hashes:
+app/Domain/DestinationIntelligence/DetermineDestinationResearchWindow.php
+C286DE707E8E4AADA40D7390837D1D6455483882654D28E04525B9F3C2B97E3D
+config/destination_research.php
+055FFC71D9A64A05749BCFEE91D0AD974BD8A9C0B820377BE46B179EEDA0E183
+Both were verified unchanged at the last checkpoint.
+
+TESTS AND DEPLOYMENT CHECKS ALREADY COMPLETED
+
+Focused suite: 96 tests passed, 1263 assertions, approximately 209 seconds:
+docker compose exec -T ai-content-api php artisan test --compact tests/Feature/ProductionContentSafetyTest.php tests/Feature/TimelyResearchTest.php tests/Feature/TimelyEditorialsTest.php tests/Feature/DailyPropertyArticlesTest.php tests/Feature/PropertyArticleSafetyTest.php tests/Feature/PublicContentArticleTest.php tests/Feature/SchedulerHealthTest.php tests/Feature/RunContentSchedulerTest.php
+
+The final legacy-null-region alias correction happened after that suite had started. Its affected file was then rerun separately and PASSED: 8 tests, 16 assertions (26.28 seconds):
+docker compose exec -T ai-content-api php artisan test --compact tests/Feature/ProductionContentSafetyTest.php
+
+Do not count the repeat as 104 distinct tests. Run affected tests again after your own changes, and broader tests only when justified.
+
+Pint was applied successfully to the changed PHP files. The required --dirty invocation could not work inside the container because there is no Git checkout there; explicit changed-file paths were used instead. Do not reformat the entire dirty repository.
+
+Built production images successfully, including final PHP code:
+9bnb-content:local-validation
+9bnb-content-web:local-validation
+
+Earlier isolated smoke verification passed:
+- All 71 migrations on a new production-style PostgreSQL/PostGIS database.
+- Restricted application role could migrate and run the app.
+- App/FPM, web /up, Horizon, scheduler and backup healthy.
+- Separate read-only backup role could dump PostGIS extension tables.
+- Successful restore into NEW isolated 9bnb_restore_smoke_20261014 database: 71 migrations, zero drafts and zero timely runs (synthetic empty test database).
+- Backup: /backups/content-20261014T060234Z.dump in the smoke backup volume.
+
+That earlier smoke stack was stopped without deleting volumes. After the final environment allowlist change, config --quiet and image builds passed. A second smoke startup was begun but its final completion was NOT captured. Last output showed database, Redis, app, Horizon and backup healthy; web and scheduler were still waiting. Do not claim that the final full smoke check passed yet.
+
+EXACT INTERRUPTION / CURRENT UNCERTAINTY
+
+Isolated Compose project: 9bnb-content-smoketest
+Compose file: deployment/production/compose.yaml
+Synthetic validation env file:
+Join-Path $env:TEMP '9bnb-production-config-validation.env'
+
+This file contained random local-only test secrets, production environment mode, paid generation/research flags OFF, maintenance=true, release tag local-validation, and APP_URL=https://content.example.invalid. Do not display it or commit it. Confirm it still exists before use. If it is gone, do not guess credentials for retained database/Redis volumes; use a new clearly isolated test project and new synthetic secrets instead.
+
+The second startup command was:
+docker compose --env-file $validationEnv -p 9bnb-content-smoketest -f deployment/production/compose.yaml up -d --wait --wait-timeout 180
+
+Old execution session 20891 is no longer available; polling it on 15 October returned Unknown process id. This does not tell us whether the Docker containers are still running. Inspect them freshly. They may still need cleanup after verification.
+
+The next privileged Docker configuration-check command was NOT executed because automatic approval review reported:
+"Your workspace is out of credits. Add credits to continue. The action was not executed because automatic approval review could not be completed. This is a review failure, not a determination that the action is unsafe."
+
+Do not bypass tool approval controls. If your environment can execute normally, proceed within the authorized local scope. If this blocker persists, state the precise blocked action and continue independent permitted work.
+
+LAST OBSERVED REAL LOCAL STATUS (NOT A CLAIM ABOUT TODAY)
+
+At 14 October 2026, about 12:28 UTC:
+- Local database/Redis/scheduler containers healthy; API and Horizon running.
+- Scheduler heartbeat healthy, age about 5 seconds; Horizon running=true.
+- Daily articles, timely research and timely editorials enabled=true.
+- Generation full scope, ingestion enabled, maintenance=false; publishing remains drafts-only/unimplemented.
+- content:production-audit --days=8 returned needs_attention, correctly.
+- Actual standalone daily articles were two, not 36. The 36 total drafts include older property-guide versions.
+- Draft 35: "Museums and cultural places in El Marques", generated 10 October, 383 words, unpublished. Current hold: duplicate_place.
+- Draft 36: "Parks and activities in Monterrey", generated 12 October, 389 words, unpublished. Current holds: primary_source_required, duplicate_place, unsupported_superlative.
+- Sixteen historical exhausted generation evaluations remained. They were not reset. Last observed failed_jobs=0 did not erase these failures.
+- Missing historical daily records remained missing; seven consecutive real unattended days have NOT been demonstrated.
+- On that checkpoint it was still before 08:00/09:00 in the relevant Mexico timezone. Do not reuse that explanation for a later date without checking the clock.
+
+Listed source properties at that checkpoint:
+18 Monterrey; 19 Cancun; 20 Mexico City; 21 Tijuana; 22 Guadalajara;
+23 Dpto Mezquite and 24 Hacienda in El Marques;
+25 [DEMO] Capilla de Guadalupe Local Stay in Tepatitlan de Morelos.
+There were eight included properties; other legacy demo properties were excluded. Confirm IDs against the current database rather than assuming this list never changes.
+
+REMAINING WORK, IN ORDER
+
+1. Inspect git state and applicable instructions without altering existing work. Read this handoff and the actual implementations. Confirm current date, Docker availability and current local/smoke containers.
+2. Finish the isolated production smoke check for the final Compose allowlist. Capture resolved configuration privately and assert ONLY nonsecret facts: app/Horizon/scheduler lack DB_ADMIN_PASSWORD and DB_BACKUP_PASSWORD; production mode, maintenance=true and paid flags=false are set in the synthetic stack. Never print the full resolved object. Verify real container environment absence with exit-only assertions if appropriate, without exposing values.
+3. Confirm the final smoke stack's app, web, Horizon, scheduler, Redis, DB and backup health. Verify /up, scheduler heartbeat and Horizon status. Investigate real failures instead of suppressing checks. Do not start paid work in this test stack. Reuse the earlier restore proof unless a relevant new change requires repeating it.
+4. Stop/remove ONLY the isolated smoke containers/network after verification using the explicit project and Compose file with down WITHOUT -v. Keep retained test volumes/backups. Leave the user's actual local backend and scheduler running. Do not use ambiguous cleanup commands.
+5. Recheck the real existing backend read-only:
+   docker compose ps
+   docker compose exec -T ai-content-horizon php artisan horizon:status
+   docker compose exec -T ai-content-api php artisan content:automation-status
+   docker compose exec -T ai-content-api php artisan content:production-audit --days=8
+   docker compose exec -T ai-content-api php artisan migrate:status
+   Use selective outputs and avoid secret-bearing logs. Exit 1 from the audit is a report of content gaps/holds, not automatically a command malfunction.
+6. If recent automatic runs reveal a concrete defect in scope, fix it with meaningful isolated regression tests. Do not reset failed budgets, approve held articles or create extra manual paid drafts to manufacture success. Clearly separate historical failures from newly verified behavior.
+7. Add a dated verification/checkpoint record to deployment/production/RUNBOOK.md: what actually passed, the final runtime checks, historical holds, and remaining external prerequisites. The user explicitly requested deployment documentation. Do not claim remote deployment, HTTPS/proxy validation, alerts, off-host backups or seven-day operation as completed.
+8. Run appropriate tests/formatting for any edits you make. Preserve the two protected schedule hashes and historical rows. No broad cleanup, dependency updates or unrelated UI work.
+9. Give the user a concise Hinglish report: completed fixes, test evidence, current scheduler state, actual content outcomes, documentation path and genuine remaining limitations. Do not promise uninterrupted operation on a powered-off laptop. An approved always-on server, external monitoring, secure HTTPS and off-host backups remain deployment prerequisites.
+
+SUCCESS MEANS
+
+The existing source/content safeguards and deployment package are verified, concrete remaining defects are fixed within scope, real data/history and schedules are preserved, local automation stays enabled, and the user receives an honest completed/pending report. No remote deployment or website publishing occurs. Do not stop at a generic plan or reimplement what is already finished.

@@ -1,0 +1,240 @@
+name: 9bnb-content-production
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "5"}
+
+x-app: &app
+  image: 9bnb-content:${RELEASE_TAG:?Set a unique release tag}
+  build:
+    context: ../..
+    dockerfile: deployment/production/Dockerfile
+    target: app
+  environment: &app-environment
+    APP_NAME: ${APP_NAME:-9bnb Content Studio}
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_URL: ${APP_URL:?Set the approved HTTPS application URL}
+    APP_KEY: ${APP_KEY:?Set a persistent Laravel application key}
+    APP_LOCALE: en
+    APP_FALLBACK_LOCALE: en
+    DB_CONNECTION: mysql
+    DB_HOST: database
+    DB_PORT: 3306
+    DB_DATABASE: ${DB_DATABASE:-9bnb_content}
+    DB_USERNAME: ${DB_USERNAME:-9bnb_content}
+    DB_PASSWORD: ${DB_PASSWORD:?Set a unique database password}
+    REDIS_HOST: redis
+    REDIS_PASSWORD: ${REDIS_PASSWORD:?Set a unique Redis password}
+    REDIS_CLIENT: phpredis
+    REDIS_PREFIX: 9bnb_content_production_
+    HORIZON_PREFIX: '9bnb_content_production_horizon:'
+    CACHE_PREFIX: 9bnb_content_production_cache_
+    QUEUE_CONNECTION: redis
+    REDIS_QUEUE_RETRY_AFTER: 600
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+    SESSION_SECURE_COOKIE: "true"
+    SESSION_HTTP_ONLY: "true"
+    SESSION_ENCRYPT: "true"
+    SESSION_SAME_SITE: lax
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: info
+    CONTENT_SCHEDULER_HEARTBEAT_FILE: /tmp/9bnb-scheduler-heartbeat
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5}
+    ANTHROPIC_DAILY_CALL_LIMIT: ${ANTHROPIC_DAILY_CALL_LIMIT:-1500}
+    ANTHROPIC_DAILY_TOKEN_LIMIT: ${ANTHROPIC_DAILY_TOKEN_LIMIT:-12000000}
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    ANTHROPIC_REQUEST_TIMEOUT: 90
+    ANTHROPIC_CONNECT_TIMEOUT: 5
+    ANTHROPIC_SEARCH_LIMIT: 3
+    ANTHROPIC_FETCH_LIMIT: 2
+    DESTINATION_RESEARCH_PROVIDER: anthropic
+    DESTINATION_RESEARCH_MAINTENANCE: ${DESTINATION_RESEARCH_MAINTENANCE:-true}
+    EVIDENCE_ASSESSMENT_PROVIDER: anthropic
+    PROPERTY_INGESTION_ENABLED: ${PROPERTY_INGESTION_ENABLED:-false}
+    PROPERTY_INGESTION_TOKEN: ${PROPERTY_INGESTION_TOKEN:-}
+    PROPERTY_INGESTION_SOURCE_SYSTEM: 9bnb_main_website
+    PROPERTY_INGESTION_LOCATION_RESOLVER: 9bnb_source
+    CONTENT_AUTOMATION_API_TOKEN: ${CONTENT_AUTOMATION_API_TOKEN:-}
+    CONTENT_GENERATION_ENABLED: ${CONTENT_GENERATION_ENABLED:-false}
+    CONTENT_GENERATION_SCOPE: full
+    CONTENT_GENERATION_CREATE_LOCALE: en
+    CONTENT_GENERATION_POLICY_VERSION: content-generation-v4.6-developed-editorial
+    CONTENT_GENERATION_PROVIDER: anthropic
+    CONTENT_GENERATION_MODEL: ${CONTENT_GENERATION_MODEL:-}
+    CONTENT_GENERATION_THINKING: ${CONTENT_GENERATION_THINKING:-disabled}
+    CONTENT_GENERATION_EFFORT: ${CONTENT_GENERATION_EFFORT:-medium}
+    CONTENT_GENERATION_MAX_TOKENS: ${CONTENT_GENERATION_MAX_TOKENS:-12000}
+    CONTENT_GROUNDING_CONCURRENCY: ${CONTENT_GROUNDING_CONCURRENCY:-3}
+    LOCAL_GUIDE_ENABLED: "true"
+    LOCAL_GUIDE_UPGRADE_EXISTING: "false"
+    PROPERTY_ARTICLES_ENABLED: ${PROPERTY_ARTICLES_ENABLED:-false}
+    PROPERTY_ARTICLES_ADMIN_CHOICE: ${PROPERTY_ARTICLES_ADMIN_CHOICE:-false}
+    PROPERTY_ARTICLES_ADMIN_CHOICE_TIMEOUT_HOURS: ${PROPERTY_ARTICLES_ADMIN_CHOICE_TIMEOUT_HOURS:-6}
+    PROPERTY_ARTICLES_AI_ADVICE: ${PROPERTY_ARTICLES_AI_ADVICE:-true}
+    PROPERTY_ARTICLES_DAILY_HOUR: ${PROPERTY_ARTICLES_DAILY_HOUR:-1}
+    TIMELY_RESEARCH_DAILY_HOUR: ${TIMELY_RESEARCH_DAILY_HOUR:-0}
+    TIMELY_RESEARCH_ENABLED: ${TIMELY_RESEARCH_ENABLED:-false}
+    TIMELY_EDITORIAL_ENABLED: ${TIMELY_EDITORIAL_ENABLED:-false}
+    TIMELY_RESEARCH_DESTINATION_IDS: ${TIMELY_RESEARCH_DESTINATION_IDS:-}
+    PROPERTY_MEDIA_ALLOWED_HOSTS: 9bnb.com,www.9bnb.com
+    CONTENT_OPPORTUNITY_ENABLED: ${CONTENT_OPPORTUNITY_ENABLED:-false}
+    SEO_CONTENT_PLANNING_ENABLED: ${SEO_CONTENT_PLANNING_ENABLED:-false}
+    MAIL_MAILER: log
+  restart: always
+  init: true
+  stop_grace_period: 660s
+  volumes: [app-storage:/var/www/html/storage]
+  security_opt: [no-new-privileges:true]
+  logging: *logging
+  depends_on:
+    database: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  app:
+    <<: *app
+    healthcheck:
+      test: [CMD-SHELL, "SCRIPT_NAME=/fpm-ping SCRIPT_FILENAME=/fpm-ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+  web:
+    image: 9bnb-content-web:${RELEASE_TAG:?Set a unique release tag}
+    build:
+      context: ../..
+      dockerfile: deployment/production/Dockerfile
+      target: web
+    ports: ["127.0.0.1:${HTTP_PORT:-18080}:8080"]
+    restart: always
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    depends_on: {app: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/up]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  horizon:
+    <<: *app
+    command: [php, artisan, horizon]
+    healthcheck:
+      test: [CMD, php, artisan, horizon:status]
+      interval: 30s
+      timeout: 15s
+      start_period: 60s
+      retries: 3
+  scheduler:
+    <<: *app
+    command: [php, artisan, content:run-scheduler]
+    healthcheck:
+      test: [CMD, php, -r, "exit(is_file('/tmp/9bnb-scheduler-heartbeat') && time() - (int) file_get_contents('/tmp/9bnb-scheduler-heartbeat') <= 180 ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+  database:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-9bnb_content}
+      MYSQL_ROOT_PASSWORD: ${DB_ADMIN_PASSWORD:?Set a separate database administrator password}
+      MYSQL_ROOT_HOST: "%"
+      DB_APP_USER: ${DB_USERNAME:-9bnb_content}
+      DB_APP_PASSWORD: ${DB_PASSWORD:?Set a unique database password}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set a separate migration password}
+      DB_BACKUP_PASSWORD: ${DB_BACKUP_PASSWORD:?Set a separate read-only backup password}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_bin", "--default-time-zone=+00:00", "--log-bin-trust-function-creators=1", "--innodb-flush-log-at-trx-commit=1", "--sync-binlog=1", "--max-allowed-packet=67108864"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./init-db.sh:/docker-entrypoint-initdb.d/20-content-role.sh:ro
+    restart: always
+    stop_grace_period: 120s
+    logging: *logging
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$${MYSQL_ROOT_PASSWORD}" mysql --protocol=socket -uroot --database="$${MYSQL_DATABASE}" --batch --skip-column-names --execute="SELECT 1" | grep -qx 1']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  redis:
+    image: redis:8-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set a unique Redis password}
+    command: [sh, -ec, 'exec redis-server --appendonly yes --appendfsync everysec --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"']
+    volumes: [redis-data:/data]
+    restart: always
+    stop_grace_period: 60s
+    logging: *logging
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  backup:
+    image: 9bnb-content-database-tools:${RELEASE_TAG:?Set a unique release tag}
+    build:
+      context: ../..
+      dockerfile: deployment/production/Dockerfile
+      target: database-tools
+    environment:
+      MYSQL_HOST: database
+      MYSQL_DATABASE: ${DB_DATABASE:-9bnb_content}
+      MYSQL_USER: 9bnb_backup
+      MYSQL_PWD: ${DB_BACKUP_PASSWORD:?Set a separate read-only backup password}
+      RELEASE_TAG: ${RELEASE_TAG:?Set a unique release tag}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    entrypoint: [sh, /ops/backup.sh]
+    volumes:
+      - mysql-backups:/backups
+    restart: always
+    stop_grace_period: 300s
+    logging: *logging
+    depends_on: {database: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD-SHELL, 'test -s /backups/last-success && test $$(($$(date +%s) - $$(cat /backups/last-success))) -lt 90000']
+      interval: 5m
+      timeout: 5s
+      start_period: 10m
+      retries: 2
+
+  restore-drill:
+    image: 9bnb-content-database-tools:${RELEASE_TAG:?Set a unique release tag}
+    profiles: [tools]
+    environment:
+      MYSQL_HOST: database
+      MYSQL_DATABASE: ${DB_DATABASE:-9bnb_content}
+      MYSQL_USER: root
+      MYSQL_PWD: ${DB_ADMIN_PASSWORD:?Set a separate database administrator password}
+    entrypoint: [sh, /ops/restore-drill.sh]
+    volumes:
+      - mysql-backups:/backups:ro
+    logging: *logging
+    depends_on: {database: {condition: service_healthy}}
+
+  migrator:
+    <<: *app
+    profiles: [tools]
+    restart: "no"
+    environment:
+      <<: *app-environment
+      DB_CONNECTION: mysql_migrator
+      DB_USERNAME: 9bnb_migrator
+      DB_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set a separate migration password}
+      MYSQL_MIGRATION_USERNAME: 9bnb_migrator
+      MYSQL_MIGRATION_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set a separate migration password}
+      DESTINATION_RESEARCH_MAINTENANCE: "true"
+      CONTENT_GENERATION_ENABLED: "false"
+      PROPERTY_ARTICLES_ENABLED: "false"
+      TIMELY_RESEARCH_ENABLED: "false"
+      TIMELY_EDITORIAL_ENABLED: "false"
+    command: [php, artisan, migrate, --database=mysql_migrator, --force, --no-interaction]
+
+volumes:
+  app-storage:
+  database-data:
+  mysql-data:
+  redis-data:
+  database-backups:
+  mysql-backups:
